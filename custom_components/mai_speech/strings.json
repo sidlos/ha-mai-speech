@@ -1,0 +1,79 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Azure Speech",
+        "description": "Use the key and endpoint of your Microsoft Foundry (Azure AI Services) resource, from Keys and Endpoint in the Azure portal. The endpoint looks like {endpoint_example}.",
+        "data": {
+          "api_key": "API key",
+          "region": "Region",
+          "endpoint": "Endpoint"
+        },
+        "data_description": {
+          "api_key": "Key 1 or Key 2 of the resource.",
+          "region": "The resource's region, for example northeurope. Used for text to speech.",
+          "endpoint": "The resource's endpoint. Used for speech to text."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Azure rejected the API key",
+        "description": "Azure Speech at {endpoint} rejected the key. Key auth may have been disabled by the budget kill switch, or the key was rotated. Enter the current key; once key auth is re-enabled you can enter the same key again.",
+        "data": {
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to Azure Speech. Check the region and your network.",
+      "invalid_auth": "Azure rejected the API key (401). Check the key, or whether key auth is disabled on the resource.",
+      "invalid_endpoint": "The endpoint is not a valid Azure Speech resource URL.",
+      "unknown": "Unexpected error. See the log for details."
+    },
+    "abort": {
+      "already_configured": "This Azure resource is already configured.",
+      "reauth_successful": "The API key was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "MAI Speech options",
+        "data": {
+          "stt_model": "Speech-to-text model",
+          "voice": "Voice",
+          "tts_model": "Text-to-speech model",
+          "style": "Speaking style",
+          "rate": "Speaking rate"
+        },
+        "data_description": {
+          "voice": "A MAI voice without the model, for example cs-CZ-Harper. You can type another voice name, or a full name with the model (cs-CZ-Harper:MAI-Voice-2.1).",
+          "tts_model": "Flash is faster; MAI-Voice-2.1 has higher fidelity.",
+          "rate": "Percent faster or slower than normal. 0 keeps the default speed."
+        }
+      }
+    }
+  },
+  "selector": {
+    "style": {
+      "options": {
+        "neutral": "Neutral",
+        "agent": "Agent",
+        "audiobook": "Audiobook",
+        "customer_call_center": "Customer call center",
+        "educational": "Educational",
+        "narrator": "Narrator"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Azure rejected the API key. Key auth may have been disabled by the budget kill switch, or the key was rotated."
+    },
+    "rate_limited": {
+      "message": "Azure Speech rate limit reached. Try again shortly."
+    },
+    "tts_failed": {
+      "message": "Azure Speech could not synthesize speech with voice {voice}: {error}"
+    }
+  }
+}

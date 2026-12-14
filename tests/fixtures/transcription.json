@@ -1,0 +1,17 @@
+{
+  "durationMilliseconds": 4680,
+  "combinedPhrases": [
+    {
+      "text": "Rozsviť světlo v obýváku a nastav topení na 22 stupňů."
+    }
+  ],
+  "phrases": [
+    {
+      "offsetMilliseconds": 0,
+      "durationMilliseconds": 4680,
+      "text": "Rozsviť světlo v obýváku a nastav topení na 22 stupňů.",
+      "locale": "cs",
+      "confidence": 0
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# Pinned to the newest release of the test harness (it pins homeassistant==2026.10.4).
+pytest-homeassistant-custom-component==0.13.375
+# Requirements of the stt/tts components the integration depends on.
+mutagen==1.48.1
+ha-ffmpeg==3.2.2

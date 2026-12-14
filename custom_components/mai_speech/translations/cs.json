@@ -1,0 +1,79 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Připojení k Azure Speech",
+        "description": "Použijte klíč a endpoint vašeho prostředku Microsoft Foundry (Azure AI Services) z části Keys and Endpoint na portálu Azure. Endpoint má tvar {endpoint_example}.",
+        "data": {
+          "api_key": "API klíč",
+          "region": "Region",
+          "endpoint": "Endpoint"
+        },
+        "data_description": {
+          "api_key": "Key 1 nebo Key 2 prostředku.",
+          "region": "Region prostředku, například northeurope. Používá se pro převod textu na řeč.",
+          "endpoint": "Endpoint prostředku. Používá se pro převod řeči na text."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Azure odmítl API klíč",
+        "description": "Azure Speech na {endpoint} odmítl klíč. Ověřování klíčem mohl vypnout rozpočtový kill switch, nebo byl klíč vyměněn. Zadejte aktuální klíč; po opětovném zapnutí ověřování klíčem můžete zadat i ten stejný.",
+        "data": {
+          "api_key": "API klíč"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nelze se připojit k Azure Speech. Zkontrolujte region a síť.",
+      "invalid_auth": "Azure odmítl API klíč (401). Zkontrolujte klíč, nebo zda není na prostředku vypnuté ověřování klíčem.",
+      "invalid_endpoint": "Endpoint není platná adresa prostředku Azure Speech.",
+      "unknown": "Neočekávaná chyba. Podrobnosti jsou v logu."
+    },
+    "abort": {
+      "already_configured": "Tento prostředek Azure je už nastavený.",
+      "reauth_successful": "API klíč byl aktualizován."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Možnosti MAI Speech",
+        "data": {
+          "stt_model": "Model pro převod řeči na text",
+          "voice": "Hlas",
+          "tts_model": "Model pro převod textu na řeč",
+          "style": "Styl řeči",
+          "rate": "Rychlost řeči"
+        },
+        "data_description": {
+          "voice": "Hlas MAI bez modelu, například cs-CZ-Harper. Můžete napsat jiný hlas, nebo celé jméno s modelem (cs-CZ-Harper:MAI-Voice-2.1).",
+          "tts_model": "Flash je rychlejší; MAI-Voice-2.1 má vyšší kvalitu.",
+          "rate": "O kolik procent rychleji nebo pomaleji než normálně. 0 ponechá výchozí rychlost."
+        }
+      }
+    }
+  },
+  "selector": {
+    "style": {
+      "options": {
+        "neutral": "Neutrální",
+        "agent": "Asistent",
+        "audiobook": "Audiokniha",
+        "customer_call_center": "Zákaznická linka",
+        "educational": "Vzdělávací",
+        "narrator": "Vypravěč"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Azure odmítl API klíč. Ověřování klíčem mohl vypnout rozpočtový kill switch, nebo byl klíč vyměněn."
+    },
+    "rate_limited": {
+      "message": "Byl dosažen limit požadavků Azure Speech. Zkuste to za chvíli."
+    },
+    "tts_failed": {
+      "message": "Azure Speech nedokázal syntetizovat řeč hlasem {voice}: {error}"
+    }
+  }
+}

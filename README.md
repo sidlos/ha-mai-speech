@@ -1,0 +1,129 @@
+# MAI Speech (Azure) for Home Assistant
+
+A Home Assistant custom integration that adds:
+
+- a **speech-to-text** entity backed by **MAI-Transcribe** (default `MAI-Transcribe-2.5`)
+- a **text-to-speech** entity backed by **MAI-Voice** (default `cs-CZ-Harper:MAI-Voice-2.1-Flash`)
+
+Both run on Azure Speech through a Microsoft Foundry (Azure AI Services) resource.
+Czech is the primary language; the integration is built for Assist pipelines used from
+iPhone and Apple Watch.
+
+> MAI-Voice and MAI-Transcribe are **public preview** services on Azure, with no SLA.
+
+## Requirements
+
+- Home Assistant 2026.10 or newer (developed on 2026.12.2).
+- A Microsoft Foundry / Azure AI Services resource in a region that serves both models,
+  for example `northeurope` or `westeurope`.
+- The resource's API key and endpoint (Azure portal → resource → **Keys and Endpoint**).
+
+## Installation (HACS)
+
+1. HACS → ⋮ → **Custom repositories**.
+2. Add `https://github.com/sidlos/ha-mai-speech` with type **Integration**.
+3. Install **MAI Speech (Azure)** and restart Home Assistant.
+
+Manual install: copy `custom_components/mai_speech` into your `config/custom_components`
+folder and restart.
+
+## Configuration
+
+Settings → Devices & services → **Add integration** → **MAI Speech (Azure)**:
+
+| Field | Example | Used for |
+|---|---|---|
+| API key | Key 1 of the resource | everything |
+| Region | `northeurope` | text to speech (`https://<region>.tts.speech.microsoft.com`) |
+| Endpoint | `https://<resource>.cognitiveservices.azure.com` or `https://<resource>.services.ai.azure.com` | speech to text |
+
+The flow checks the key against both hosts (`voices/list`) before it saves anything.
+
+### Options
+
+| Option | Default | Notes |
+|---|---|---|
+| Speech-to-text model | `MAI-Transcribe-2.5` | or `MAI-Transcribe-2` |
+| Voice | `cs-CZ-Harper` | `cs-CZ-Grant`, or type any MAI voice (`de-DE-Harper`, or a full name such as `cs-CZ-Harper:MAI-Voice-2.1`) |
+| Text-to-speech model | `MAI-Voice-2.1-Flash` | `MAI-Voice-2.1` sounds richer but is slower (about 0.9 s vs 0.5 s to first audio) |
+| Speaking style | `neutral` | `agent`, `audiobook`, `customer_call_center`, `educational`, `narrator` |
+| Speaking rate | `0 %` | −50 % to +100 % |
+
+## Assist pipeline (iPhone and Apple Watch)
+
+Settings → Voice assistants → your assistant:
+
+- **Language:** Czech
+- **Conversation agent:** Claude (or any agent)
+- **Speech-to-text:** MAI Speech, language `cs-CZ`
+- **Text-to-speech:** MAI Speech, language `cs-CZ`, voice **Harper (MAI-Voice-2.1-Flash)**
+
+Then pick that assistant in the Home Assistant Companion app on iPhone and Apple Watch.
+
+Speech to text supports `cs-CZ`, `sk-SK`, `en-US`, `en-GB` and `de-DE`. Text to speech
+offers every language that has MAI voices on your resource (read from Azure at startup;
+there are no MAI voices for Slovak).
+
+### TTS service options
+
+`tts.speak` accepts `voice`, `style` and `rate`:
+
+```yaml
+action: tts.speak
+target:
+  entity_id: tts.mai_speech
+data:
+  media_player_entity_id: media_player.kitchen
+  message: "Dobré ráno! Venku jsou tři stupně."
+  options:
+    voice: cs-CZ-Grant:MAI-Voice-2.1-Flash
+    style: narrator
+    rate: 10        # percent, or an SSML value such as "+10%" or "1.1"
+```
+
+## 401 and the budget kill switch
+
+If key authentication is turned off on the resource (`disableLocalAuth=true`, for example
+by a budget kill switch) or the key is rotated, Azure answers **401**. The integration then:
+
+- logs **one** error: *Azure rejected the API key (401). Key auth may have been disabled by
+  the budget kill switch, or the key was rotated.*,
+- fails the request cleanly (STT returns an error result, TTS raises `HomeAssistantError`),
+- opens a **reauthentication** prompt in Settings.
+
+It keeps running. As soon as Azure accepts the key again it recovers by itself and logs
+that it did; no restart is needed. Re-enabling key auth can take minutes on Azure's side.
+If the key was rotated, enter the new one in the reauth prompt. A 403 is treated the same
+way, and a 429 logs a short rate-limit warning.
+
+The API key is never logged, and diagnostics redact it.
+
+## Development
+
+The Azure APIs were verified against a real resource before any Home Assistant code was
+written; the results, error shapes and latencies are in [VERIFIED_API.md](VERIFIED_API.md).
+To rerun the verification:
+
+```bash
+cp .env.example .env   # then fill in AZURE_SPEECH_KEY and AZURE_SPEECH_ENDPOINT
+uv run scripts/verify_tts.py
+uv run scripts/verify_stt.py
+```
+
+Tests (Python 3.14):
+
+```bash
+python -m venv .venv && .venv/bin/pip install -r requirements_test.txt
+.venv/bin/pytest
+```
+
+CI runs hassfest, HACS validation, ruff and pytest.
+
+## Not in v0.1
+
+Streaming STT (MAI-Transcribe streaming over WebSocket), streaming TTS for long replies,
+Entra ID authentication, custom voices.
+
+## License
+
+MIT

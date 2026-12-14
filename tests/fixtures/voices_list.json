@@ -1,0 +1,380 @@
+[
+  {
+    "Name": "Microsoft Server Speech Text to Speech Voice (cs-CZ, VlastaNeural)",
+    "DisplayName": "Vlasta",
+    "LocalName": "Vlasta",
+    "ShortName": "cs-CZ-VlastaNeural",
+    "Gender": "Female",
+    "Locale": "cs-CZ",
+    "LocaleName": "Czech (Czechia)",
+    "SampleRateHertz": "48000",
+    "VoiceType": "Neural",
+    "Status": "GA",
+    "VoiceTag": {
+      "ModelSeries": [
+        "Monolingual"
+      ],
+      "PersonaId": [
+        "Vlasta"
+      ],
+      "Scenarios": [
+        "customer_service",
+        "education",
+        "general"
+      ],
+      "Source": [
+        "Azure"
+      ]
+    },
+    "WordsPerMinute": "118"
+  },
+  {
+    "Name": "Microsoft Server Speech Text to Speech Voice (cs-CZ, AntoninNeural)",
+    "DisplayName": "Antonin",
+    "LocalName": "Antonín",
+    "ShortName": "cs-CZ-AntoninNeural",
+    "Gender": "Male",
+    "Locale": "cs-CZ",
+    "LocaleName": "Czech (Czechia)",
+    "SampleRateHertz": "48000",
+    "VoiceType": "Neural",
+    "Status": "GA",
+    "VoiceTag": {
+      "ModelSeries": [
+        "Monolingual"
+      ],
+      "PersonaId": [
+        "Antonin"
+      ],
+      "Scenarios": [
+        "announcements",
+        "general",
+        "news"
+      ],
+      "Source": [
+        "Azure"
+      ]
+    },
+    "WordsPerMinute": "143"
+  },
+  {
+    "Name": "cs-CZ-Grant:MAI-Voice-2.1-Flash",
+    "DisplayName": "Grant MAI-Voice-2.1-Flash",
+    "LocalName": "Grant MAI-Voice-2.1-Flash",
+    "ShortName": "cs-CZ-Grant:MAI-Voice-2.1-Flash",
+    "Gender": "Male",
+    "Locale": "cs-CZ",
+    "LocaleName": "Czech (Czechia)",
+    "StyleList": [
+      "agent",
+      "audiobook",
+      "customer_call_center",
+      "educational",
+      "narrator"
+    ],
+    "SampleRateHertz": "24000",
+    "VoiceType": "Neural",
+    "Status": "Preview",
+    "VoiceTag": {
+      "ModelSeries": [
+        "MAI-Voice-2.1-Flash"
+      ],
+      "PersonaId": [
+        "Grant"
+      ],
+      "Scenarios": [
+        "commercial",
+        "education",
+        "general"
+      ],
+      "Source": [
+        "MAI"
+      ]
+    }
+  },
+  {
+    "Name": "cs-CZ-Harper:MAI-Voice-2.1-Flash",
+    "DisplayName": "Harper MAI-Voice-2.1-Flash",
+    "LocalName": "Harper MAI-Voice-2.1-Flash",
+    "ShortName": "cs-CZ-Harper:MAI-Voice-2.1-Flash",
+    "Gender": "Female",
+    "Locale": "cs-CZ",
+    "LocaleName": "Czech (Czechia)",
+    "StyleList": [
+      "agent",
+      "audiobook",
+      "customer_call_center",
+      "educational",
+      "narrator"
+    ],
+    "SampleRateHertz": "24000",
+    "VoiceType": "Neural",
+    "Status": "Preview",
+    "VoiceTag": {
+      "ModelSeries": [
+        "MAI-Voice-2.1-Flash"
+      ],
+      "PersonaId": [
+        "Harper"
+      ],
+      "Scenarios": [
+        "general",
+        "education",
+        "customer_service"
+      ],
+      "Source": [
+        "MAI"
+      ]
+    }
+  },
+  {
+    "Name": "cs-CZ-Grant:MAI-Voice-2.1",
+    "DisplayName": "Grant MAI-Voice-2.1",
+    "LocalName": "Grant MAI-Voice-2.1",
+    "ShortName": "cs-CZ-Grant:MAI-Voice-2.1",
+    "Gender": "Male",
+    "Locale": "cs-CZ",
+    "LocaleName": "Czech (Czechia)",
+    "StyleList": [
+      "agent",
+      "audiobook",
+      "customer_call_center",
+      "educational",
+      "narrator"
+    ],
+    "SampleRateHertz": "24000",
+    "VoiceType": "NeuralHD",
+    "Status": "Preview",
+    "VoiceTag": {
+      "ModelSeries": [
+        "MAI-Voice-2.1"
+      ],
+      "PersonaId": [
+        "Grant"
+      ],
+      "Scenarios": [
+        "commercial",
+        "education",
+        "general"
+      ],
+      "Source": [
+        "MAI"
+      ]
+    }
+  },
+  {
+    "Name": "cs-CZ-Harper:MAI-Voice-2.1",
+    "DisplayName": "Harper MAI-Voice-2.1",
+    "LocalName": "Harper MAI-Voice-2.1",
+    "ShortName": "cs-CZ-Harper:MAI-Voice-2.1",
+    "Gender": "Female",
+    "Locale": "cs-CZ",
+    "LocaleName": "Czech (Czechia)",
+    "StyleList": [
+      "agent",
+      "audiobook",
+      "customer_call_center",
+      "educational",
+      "narrator"
+    ],
+    "SampleRateHertz": "24000",
+    "VoiceType": "NeuralHD",
+    "Status": "Preview",
+    "VoiceTag": {
+      "ModelSeries": [
+        "MAI-Voice-2.1"
+      ],
+      "PersonaId": [
+        "Harper"
+      ],
+      "Scenarios": [
+        "general",
+        "education",
+        "customer_service"
+      ],
+      "Source": [
+        "MAI"
+      ]
+    }
+  },
+  {
+    "Name": "de-DE-Grant:MAI-Voice-2.1-Flash",
+    "DisplayName": "Grant MAI-Voice-2.1-Flash",
+    "LocalName": "Grant MAI-Voice-2.1-Flash",
+    "ShortName": "de-DE-Grant:MAI-Voice-2.1-Flash",
+    "Gender": "Male",
+    "Locale": "de-DE",
+    "LocaleName": "German (Germany)",
+    "StyleList": [
+      "agent",
+      "audiobook",
+      "customer_call_center",
+      "educational",
+      "narrator"
+    ],
+    "SampleRateHertz": "24000",
+    "VoiceType": "Neural",
+    "Status": "Preview",
+    "VoiceTag": {
+      "ModelSeries": [
+        "MAI-Voice-2.1-Flash"
+      ],
+      "PersonaId": [
+        "Grant"
+      ],
+      "Scenarios": [
+        "commercial",
+        "education",
+        "general"
+      ],
+      "Source": [
+        "MAI"
+      ]
+    }
+  },
+  {
+    "Name": "de-DE-Harper:MAI-Voice-2.1-Flash",
+    "DisplayName": "Harper MAI-Voice-2.1-Flash",
+    "LocalName": "Harper MAI-Voice-2.1-Flash",
+    "ShortName": "de-DE-Harper:MAI-Voice-2.1-Flash",
+    "Gender": "Female",
+    "Locale": "de-DE",
+    "LocaleName": "German (Germany)",
+    "StyleList": [
+      "agent",
+      "audiobook",
+      "customer_call_center",
+      "educational",
+      "narrator"
+    ],
+    "SampleRateHertz": "24000",
+    "VoiceType": "Neural",
+    "Status": "Preview",
+    "VoiceTag": {
+      "ModelSeries": [
+        "MAI-Voice-2.1-Flash"
+      ],
+      "PersonaId": [
+        "Harper"
+      ],
+      "Scenarios": [
+        "general",
+        "education",
+        "customer_service"
+      ],
+      "Source": [
+        "MAI"
+      ]
+    }
+  },
+  {
+    "Name": "Microsoft Server Speech Text to Speech Voice (en-US, AvaNeural)",
+    "DisplayName": "Ava",
+    "LocalName": "Ava",
+    "ShortName": "en-US-AvaNeural",
+    "Gender": "Female",
+    "Locale": "en-US",
+    "LocaleName": "English (United States)",
+    "StyleList": [
+      "angry",
+      "fearful",
+      "sad"
+    ],
+    "SampleRateHertz": "48000",
+    "VoiceType": "Neural",
+    "Status": "GA",
+    "VoiceTag": {
+      "ModelSeries": [
+        "Monolingual"
+      ],
+      "PersonaId": [
+        "Ava"
+      ],
+      "Scenarios": [
+        "education",
+        "personal_assistant",
+        "commercial"
+      ],
+      "Source": [
+        "Azure"
+      ],
+      "TailoredScenarios": [
+        "Chat",
+        "Documentary"
+      ],
+      "VoicePersonalities": [
+        "Pleasant",
+        "Caring",
+        "Friendly"
+      ]
+    }
+  },
+  {
+    "Name": "en-US-Harper:MAI-Voice-2.1-Flash",
+    "DisplayName": "Harper MAI-Voice-2.1-Flash",
+    "LocalName": "Harper MAI-Voice-2.1-Flash",
+    "ShortName": "en-US-Harper:MAI-Voice-2.1-Flash",
+    "Gender": "Female",
+    "Locale": "en-US",
+    "LocaleName": "English (United States)",
+    "StyleList": [
+      "agent",
+      "angry",
+      "audiobook",
+      "confused",
+      "customer_call_center",
+      "determined",
+      "educational",
+      "embarrassed",
+      "excited",
+      "happy",
+      "hopeful",
+      "joyful",
+      "narrator",
+      "regretful",
+      "relieved",
+      "sad",
+      "shouting",
+      "softvoice",
+      "whispering"
+    ],
+    "SecondaryLocaleList": [
+      "de-DE",
+      "en-AU",
+      "es-ES",
+      "es-MX",
+      "fr-FR",
+      "hi-IN",
+      "hu-HU",
+      "it-IT",
+      "ko-KR",
+      "nl-NL",
+      "pt-BR",
+      "pt-PT",
+      "ro-RO",
+      "ru-RU",
+      "th-TH",
+      "tr-TR",
+      "zh-CN"
+    ],
+    "SampleRateHertz": "24000",
+    "VoiceType": "Neural",
+    "Status": "Preview",
+    "VoiceTag": {
+      "ModelSeries": [
+        "MAI-Voice-2.1-Flash"
+      ],
+      "PersonaId": [
+        "Harper"
+      ],
+      "Scenarios": [
+        "general",
+        "education",
+        "customer_service"
+      ],
+      "Source": [
+        "MAI"
+      ]
+    }
+  }
+]
