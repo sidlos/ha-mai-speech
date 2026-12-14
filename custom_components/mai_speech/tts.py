@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import Any
 
 from homeassistant.components.tts import (
@@ -102,6 +103,15 @@ class MaiSpeechTTSEntity(MaiSpeechEntity, TextToSpeechEntity):
         except ValueError as err:
             raise HomeAssistantError(str(err)) from err
 
+        _LOGGER.debug(
+            "TTS request: voice=%s language=%s style=%s rate=%s, %d characters",
+            voice,
+            language,
+            style,
+            rate,
+            len(message),
+        )
+        started = time.monotonic()
         try:
             audio = await runtime.client.tts(
                 message, voice, language=language, style=style, rate=rate
@@ -121,4 +131,7 @@ class MaiSpeechTTSEntity(MaiSpeechEntity, TextToSpeechEntity):
             ) from err
 
         runtime.mark_ok()
+        _LOGGER.debug(
+            "TTS done: %d bytes of MP3 in %.0f ms", len(audio), (time.monotonic() - started) * 1000
+        )
         return "mp3", audio

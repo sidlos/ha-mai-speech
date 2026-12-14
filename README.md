@@ -98,6 +98,28 @@ way, and a 429 logs a short rate-limit warning.
 
 The API key is never logged, and diagnostics redact it.
 
+## Troubleshooting and logs
+
+- **What setup checks:** adding the integration (and reauth) calls `voices/list` on the
+  regional TTS host and on your endpoint at the same time. That proves the key, region and
+  endpoint work, but it does not synthesize or transcribe anything.
+- **Errors and warnings** show up in Settings → System → **Logs**, from the logger
+  `custom_components.mai_speech`. Errors raised inside Home Assistant's own speech
+  components appear under `homeassistant.components.tts` or `.stt`.
+- **Debug logs:** Settings → Devices & services → MAI Speech → ⋮ → **Enable debug logging**,
+  reproduce the problem, then **Disable debug logging** to download the log. It shows each
+  TTS request (voice, style, rate, length, time) and each transcription. Or set it in
+  `configuration.yaml`:
+
+  ```yaml
+  logger:
+    logs:
+      custom_components.mai_speech: debug
+  ```
+
+- **Diagnostics:** the integration's device page → ⋮ → **Download diagnostics** (the API
+  key is redacted).
+
 ## Development
 
 The Azure APIs were verified against a real resource before any Home Assistant code was

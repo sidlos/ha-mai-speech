@@ -193,3 +193,23 @@ async def test_fallback_voices_when_offline(
         "cs-CZ-Grant:MAI-Voice-2.1-Flash",
         "cs-CZ-Grant:MAI-Voice-2.1",
     }
+
+
+async def test_tts_through_manager(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_voices: AiohttpClientMocker
+) -> None:
+    """Go through HA's TTS manager, as Assist and "Try voice" do.
+
+    Calling the entity directly skipped the manager's checks (v0.1.0 failed
+    with "TTS engine name is not set" in HA).
+    """
+    await setup_entry(hass, config_entry)
+    mock_voices.post(TTS_URL, content=b"ID3audio")
+    stream = tts.async_create_stream(
+        hass, ENTITY_ID, "cs-CZ", {"voice": "cs-CZ-Harper:MAI-Voice-2.1"}
+    )
+    stream.async_set_message("Jak to zní?")
+    data = b"".join([chunk async for chunk in stream.async_stream_result()])
+    assert stream.extension == "mp3"
+    assert data.endswith(b"ID3audio") or data == b"ID3audio"
+    assert '<voice name="cs-CZ-Harper:MAI-Voice-2.1">Jak to zní?</voice>' in sent_ssml(mock_voices)

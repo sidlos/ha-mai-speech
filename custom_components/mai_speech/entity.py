@@ -10,14 +10,19 @@ from .runtime import MaiSpeechRuntime
 
 
 class MaiSpeechEntity(Entity):
-    """Base entity: one service device per config entry, named after it."""
+    """Base entity: one service device per config entry, named after it.
 
-    _attr_has_entity_name = True
-    _attr_name = None
+    The entity carries its own name (the entry title) instead of borrowing the
+    device name with `_attr_name = None`: HA's TTS manager needs a non-None
+    `entity.name` ("TTS engine name is not set" otherwise).
+    """
+
+    _attr_has_entity_name = False
 
     def __init__(self, runtime: MaiSpeechRuntime, key: str) -> None:
         self._runtime = runtime
         entry = runtime.entry
+        self._attr_name = entry.title
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},

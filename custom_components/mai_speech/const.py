@@ -63,4 +63,4 @@ FALLBACK_VOICES: Final = [
     ("cs-CZ", "Grant", "Male"),
 ]
 
-USER_AGENT: Final = "HomeAssistant-mai_speech/0.1.0"
+USER_AGENT: Final = "HomeAssistant-mai_speech/0.1.1"

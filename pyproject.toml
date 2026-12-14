@@ -1,6 +1,6 @@
 [project]
 name = "ha-mai-speech"
-version = "0.1.0"
+version = "0.1.1"
 description = "MAI-Transcribe STT and MAI-Voice TTS (Azure Speech) for Home Assistant"
 requires-python = ">=3.14"
 license = "MIT"

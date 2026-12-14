@@ -103,6 +103,9 @@ class MaiSpeechRuntime:
         if voices:
             self.voices = voices
             self.voices_source = "api"
+        _LOGGER.debug(
+            "Loaded %d MAI voices from Azure (%d languages)", len(voices), len(self.tts_languages)
+        )
         self.mark_ok()
 
     @property
