@@ -42,6 +42,7 @@
     "step": {
       "init": {
         "title": "Možnosti MAI Speech",
+        "description": "Když změníte model nebo hlas, krátký test (pár znaků a asi sekunda zvuku) nový výběr před uložením ověří.",
         "data": {
           "stt_model": "Model pro převod řeči na text",
           "voice": "Hlas",
@@ -50,11 +51,17 @@
           "rate": "Rychlost řeči"
         },
         "data_description": {
+          "stt_model": "Vyberte model, nebo napište název novějšího (například MAI-Transcribe-3).",
           "voice": "Hlas MAI bez modelu, například cs-CZ-Harper. Můžete napsat jiný hlas, nebo celé jméno s modelem (cs-CZ-Harper:MAI-Voice-2.1).",
-          "tts_model": "Flash je rychlejší; MAI-Voice-2.1 má vyšší kvalitu.",
+          "tts_model": "Modely, které Azure nabízí pro jazyk tohoto hlasu. Flash je rychlejší; můžete napsat i název novějšího modelu.",
           "rate": "O kolik procent rychleji nebo pomaleji než normálně. 0 ponechá výchozí rychlost."
         }
       }
+    },
+    "error": {
+      "required": "Zadejte hodnotu.",
+      "tts_test_failed": "Převod textu na řeč s tímto hlasem a modelem selhal: {error}",
+      "stt_test_failed": "Převod řeči na text s tímto modelem selhal: {error}"
     }
   },
   "entity": {

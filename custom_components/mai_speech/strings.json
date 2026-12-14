@@ -42,6 +42,7 @@
     "step": {
       "init": {
         "title": "MAI Speech options",
+        "description": "When you change a model or the voice, a short test (a few characters and about a second of audio) checks the new choice before it is saved.",
         "data": {
           "stt_model": "Speech-to-text model",
           "voice": "Voice",
@@ -50,11 +51,17 @@
           "rate": "Speaking rate"
         },
         "data_description": {
+          "stt_model": "Pick a model, or type the name of a newer one (for example MAI-Transcribe-3).",
           "voice": "A MAI voice without the model, for example cs-CZ-Harper. You can type another voice name, or a full name with the model (cs-CZ-Harper:MAI-Voice-2.1).",
-          "tts_model": "Flash is faster; MAI-Voice-2.1 has higher fidelity.",
+          "tts_model": "Models that Azure lists for this voice's language. Flash is faster; you can also type a newer model name.",
           "rate": "Percent faster or slower than normal. 0 keeps the default speed."
         }
       }
+    },
+    "error": {
+      "required": "Enter a value.",
+      "tts_test_failed": "Text to speech failed with this voice and model: {error}",
+      "stt_test_failed": "Speech to text failed with this model: {error}"
     }
   },
   "entity": {

@@ -37,6 +37,7 @@ from .api import (
     MaiSpeechQuotaError,
     MaiSpeechRateLimitError,
     normalize_endpoint,
+    split_voice_name,
 )
 from .const import (
     CONF_ENDPOINT,
@@ -206,38 +207,80 @@ class MaiSpeechConfigFlow(ConfigFlow, domain=DOMAIN):
         return MaiSpeechOptionsFlow()
 
 
+def _with_current(options: list[str], current: str | None) -> list[str]:
+    """Keep a custom value the user typed earlier in the dropdown."""
+    return options if not current or current in options else [*options, current]
+
+
 class MaiSpeechOptionsFlow(OptionsFlowWithReload):
-    """Models, voice, style and rate."""
+    """Models, voice, style and rate.
+
+    Both model fields accept a typed value, so a newer model (for example
+    MAI-Transcribe-3) can be used without a new release. When a model or the
+    voice changes, a short TTS -> STT test checks the new choice first.
+    """
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manage the options."""
+        options = self.config_entry.options
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        errors: dict[str, str] = {}
+        placeholders = {"error": ""}
+
         if user_input is not None:
-            user_input[CONF_VOICE] = user_input[CONF_VOICE].strip()
-            user_input[CONF_RATE] = int(user_input.get(CONF_RATE, DEFAULT_RATE))
-            return self.async_create_entry(data=user_input)
+            data = dict(user_input)
+            for key in (CONF_STT_MODEL, CONF_TTS_MODEL, CONF_VOICE):
+                data[key] = str(data.get(key) or "").strip()
+                if not data[key]:
+                    errors[key] = "required"
+            data[CONF_RATE] = int(data.get(CONF_RATE, DEFAULT_RATE))
+            changed = (
+                data[CONF_STT_MODEL] != options.get(CONF_STT_MODEL, DEFAULT_STT_MODEL)
+                or data[CONF_TTS_MODEL] != options.get(CONF_TTS_MODEL, DEFAULT_TTS_MODEL)
+                or data[CONF_VOICE] != options.get(CONF_VOICE, DEFAULT_VOICE)
+            )
+            if not errors and changed and runtime is not None:
+                error, extra = await self._async_test_choice(runtime.client, data)
+                if error:
+                    errors["base"] = error
+                    placeholders.update(extra)
+            if not errors:
+                return self.async_create_entry(data=data)
 
         voice_options = list(TTS_VOICES)
-        runtime = getattr(self.config_entry, "runtime_data", None)
+        stt_models = list(STT_MODELS)
+        tts_models = list(TTS_MODELS)
+        current_voice = options.get(CONF_VOICE, DEFAULT_VOICE)
         if runtime is not None:
             for voice in runtime.voices_for(DEFAULT_TTS_LANGUAGE):
                 base = voice.name.partition(":")[0]
                 if base not in voice_options:
                     voice_options.append(base)
+            locale = split_voice_name(current_voice)[0] or DEFAULT_TTS_LANGUAGE
+            tts_models = runtime.tts_models_for(locale)
 
         schema = vol.Schema(
             {
                 vol.Required(CONF_STT_MODEL, default=DEFAULT_STT_MODEL): SelectSelector(
-                    SelectSelectorConfig(options=STT_MODELS, mode=SelectSelectorMode.DROPDOWN)
+                    SelectSelectorConfig(
+                        options=_with_current(stt_models, options.get(CONF_STT_MODEL)),
+                        custom_value=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
                 ),
                 vol.Required(CONF_VOICE, default=DEFAULT_VOICE): SelectSelector(
                     SelectSelectorConfig(
-                        options=voice_options,
+                        options=_with_current(voice_options, options.get(CONF_VOICE)),
                         custom_value=True,
                         mode=SelectSelectorMode.DROPDOWN,
                     )
                 ),
                 vol.Required(CONF_TTS_MODEL, default=DEFAULT_TTS_MODEL): SelectSelector(
-                    SelectSelectorConfig(options=TTS_MODELS, mode=SelectSelectorMode.DROPDOWN)
+                    SelectSelectorConfig(
+                        options=_with_current(tts_models, options.get(CONF_TTS_MODEL)),
+                        custom_value=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
                 ),
                 vol.Required(CONF_STYLE, default=DEFAULT_STYLE): SelectSelector(
                     SelectSelectorConfig(
@@ -259,5 +302,44 @@ class MaiSpeechOptionsFlow(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="init",
-            data_schema=self.add_suggested_values_to_schema(schema, self.config_entry.options),
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or options),
+            errors=errors,
+            description_placeholders=placeholders,
         )
+
+    @staticmethod
+    async def _async_test_choice(
+        client: MaiSpeechClient, data: Mapping[str, Any]
+    ) -> tuple[str | None, dict[str, str]]:
+        """Try the chosen voice and models. Only a rejected choice blocks saving."""
+        voice = data[CONF_VOICE]
+        full = voice if ":" in voice else f"{voice}:{data[CONF_TTS_MODEL]}"
+        language = split_voice_name(full)[0] or DEFAULT_TTS_LANGUAGE
+        try:
+            result = await client.self_test(
+                full,
+                language=language,
+                locale=language.split("-")[0].lower(),
+                stt_model=data[CONF_STT_MODEL],
+            )
+        except (
+            MaiSpeechAuthError,
+            MaiSpeechQuotaError,
+            MaiSpeechRateLimitError,
+            MaiSpeechConnectionError,
+            MaiSpeechNotFoundError,
+        ) as err:
+            # Not about the choice itself: save it and let the status show the problem.
+            _LOGGER.warning("Could not test the new options, saving them anyway: %s", err.message)
+            return None, {}
+        except MaiSpeechError as err:
+            return f"{err.stage or 'tts'}_test_failed", {"error": err.message}
+        _LOGGER.info(
+            "New options work: %s and %s (TTS %s ms, STT %s ms, heard %r)",
+            full,
+            data[CONF_STT_MODEL],
+            result.tts_ms,
+            result.stt_ms,
+            result.heard,
+        )
+        return None, {}

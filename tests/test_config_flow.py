@@ -239,6 +239,7 @@ async def test_options_flow(
     hass: HomeAssistant, config_entry: MockConfigEntry, mock_voices: AiohttpClientMocker
 ) -> None:
     await setup_entry(hass, config_entry)
+    add_self_test_mocks(mock_voices)
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
@@ -264,3 +265,160 @@ async def test_options_flow(
     await hass.async_block_till_done()
     assert config_entry.state is config_entries.ConfigEntryState.LOADED
     assert config_entry.runtime_data.tts_model == "MAI-Voice-2.1"
+
+
+def selector_options(result: dict, key: str) -> list[str]:
+    for marker, selector in result["data_schema"].schema.items():
+        if marker == key:
+            return selector.config["options"]
+    raise KeyError(key)
+
+
+def selector_config(result: dict, key: str) -> dict:
+    for marker, selector in result["data_schema"].schema.items():
+        if marker == key:
+            return selector.config
+    raise KeyError(key)
+
+
+OPTIONS_INPUT = {
+    CONF_STT_MODEL: "MAI-Transcribe-2.5",
+    CONF_VOICE: "cs-CZ-Harper",
+    CONF_TTS_MODEL: "MAI-Voice-2.1-Flash",
+    CONF_STYLE: "neutral",
+    CONF_RATE: 0,
+}
+
+
+async def test_options_model_lists(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    voices_payload: list,
+) -> None:
+    """A newer MAI-Voice model listed by Azure shows up; both model fields take typed values."""
+    newer = dict(next(v for v in voices_payload if v["ShortName"] == "cs-CZ-Harper:MAI-Voice-2.1"))
+    newer["ShortName"] = newer["Name"] = "cs-CZ-Harper:MAI-Voice-3"
+    newer["VoiceTag"] = {**newer["VoiceTag"], "ModelSeries": ["MAI-Voice-3"]}
+    other_language = dict(newer, Locale="de-DE", ShortName="de-DE-Harper:MAI-Voice-9")
+    other_language["VoiceTag"] = {**newer["VoiceTag"], "ModelSeries": ["MAI-Voice-9"]}
+    payload = [*voices_payload, newer, other_language]
+    aioclient_mock.get(VOICES_URL, json=payload)
+    await setup_entry(hass, config_entry)
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    assert selector_options(result, CONF_TTS_MODEL) == [
+        "MAI-Voice-2.1-Flash",
+        "MAI-Voice-2.1",
+        "MAI-Voice-3",
+    ]
+    assert selector_options(result, CONF_STT_MODEL) == ["MAI-Transcribe-2.5", "MAI-Transcribe-2"]
+    assert selector_config(result, CONF_STT_MODEL)["custom_value"] is True
+    assert selector_config(result, CONF_TTS_MODEL)["custom_value"] is True
+
+
+async def test_options_custom_stt_model(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_voices: AiohttpClientMocker
+) -> None:
+    """A typed newer model is tested with Azure, then saved and used."""
+    await setup_entry(hass, config_entry)
+    add_self_test_mocks(mock_voices)
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**OPTIONS_INPUT, CONF_STT_MODEL: " MAI-Transcribe-3 "}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.options[CONF_STT_MODEL] == "MAI-Transcribe-3"
+    stt_call = next(c for c in mock_voices.mock_calls if str(c[1]) == STT_URL)
+    fields = {f[0]["name"]: f[2] for f in stt_call[2]._fields}
+    assert '"model": "MAI-Transcribe-3"' in fields["definition"]
+
+    # The typed value stays selectable next time.
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    assert "MAI-Transcribe-3" in selector_options(result, CONF_STT_MODEL)
+
+
+async def test_options_rejected_model(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_voices: AiohttpClientMocker
+) -> None:
+    """A model Azure does not know is not saved; the form shows Azure's message."""
+    await setup_entry(hass, config_entry)
+    mock_voices.post(TTS_URL, content=make_wav())
+    mock_voices.post(
+        STT_URL,
+        status=400,
+        json={
+            "code": "InvalidRequest",
+            "message": "Requested MAI transcription model 'MAI-Transcribe-3x' is not supported.",
+        },
+    )
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**OPTIONS_INPUT, CONF_STT_MODEL: "MAI-Transcribe-3x"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "stt_test_failed"}
+    assert "MAI-Transcribe-3x" in result["description_placeholders"]["error"]
+    assert CONF_STT_MODEL not in config_entry.options
+
+
+async def test_options_rejected_tts_model(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_voices: AiohttpClientMocker
+) -> None:
+    await setup_entry(hass, config_entry)
+    mock_voices.post(TTS_URL, status=400)
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**OPTIONS_INPUT, CONF_TTS_MODEL: "MAI-Voice-7"}
+    )
+    assert result["errors"] == {"base": "tts_test_failed"}
+    tts_call = next(c for c in mock_voices.mock_calls if str(c[1]) == TTS_URL)
+    assert b"cs-CZ-Harper:MAI-Voice-7" in tts_call[2]
+
+
+async def test_options_saved_when_azure_unreachable(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_voices: AiohttpClientMocker,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A network problem says nothing about the choice: save it anyway."""
+    await setup_entry(hass, config_entry)
+    mock_voices.post(TTS_URL, exc=aiohttp.ClientError())
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**OPTIONS_INPUT, CONF_STT_MODEL: "MAI-Transcribe-3"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert "saving them anyway" in caplog.text
+
+
+async def test_options_unchanged_models_not_tested(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_voices: AiohttpClientMocker
+) -> None:
+    """Changing only style or rate costs nothing."""
+    await setup_entry(hass, config_entry)
+    calls = len(mock_voices.mock_calls)
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**OPTIONS_INPUT, CONF_STYLE: "narrator", CONF_RATE: 15}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    # Only the reload's voices/list call, no TTS/STT test.
+    new_urls = {str(c[1]) for c in mock_voices.mock_calls[calls:]}
+    assert TTS_URL not in new_urls
+    assert STT_URL not in new_urls
+
+
+async def test_options_empty_value(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_voices: AiohttpClientMocker
+) -> None:
+    await setup_entry(hass, config_entry)
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**OPTIONS_INPUT, CONF_TTS_MODEL: "  "}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_TTS_MODEL: "required"}

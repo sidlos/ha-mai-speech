@@ -66,11 +66,25 @@ the next successful request. A rejected key opens a reauthentication prompt inst
 
 | Option | Default | Notes |
 |---|---|---|
-| Speech-to-text model | `MAI-Transcribe-2.5` | or `MAI-Transcribe-2` |
+| Speech-to-text model | `MAI-Transcribe-2.5` | or `MAI-Transcribe-2`, or **type a newer model** (for example `MAI-Transcribe-3`) |
 | Voice | `cs-CZ-Harper` | `cs-CZ-Grant`, or type any MAI voice (`de-DE-Harper`, or a full name such as `cs-CZ-Harper:MAI-Voice-2.1`) |
-| Text-to-speech model | `MAI-Voice-2.1-Flash` | `MAI-Voice-2.1` sounds richer but is slower (about 0.9 s vs 0.5 s to first audio) |
+| Text-to-speech model | `MAI-Voice-2.1-Flash` | the list comes from Azure, so newer MAI-Voice models appear by themselves; you can also type one. `MAI-Voice-2.1` sounds richer but is slower (about 0.9 s vs 0.5 s to first audio) |
 | Speaking style | `neutral` | `agent`, `audiobook`, `customer_call_center`, `educational`, `narrator` |
 | Speaking rate | `0 %` | −50 % to +100 % |
+
+When you change a model or the voice, the options form runs the same short TTS → STT test
+before saving. A model Azure doesn't know is refused with Azure's message; if Azure is
+unreachable at that moment, the options are saved anyway.
+
+### New models
+
+- **Text to speech:** voices and models are read from Azure (`voices/list`) when the
+  integration starts. A new MAI-Voice model shows up in the voice picker of the Assist
+  pipeline and in the options after a restart or a reload of the integration.
+- **Speech to text:** Azure has no list of transcription models, so type the new name in
+  the options. No new release of the integration is needed as long as the API stays the
+  same.
+- The defaults never change by themselves.
 
 ## Assist pipeline (iPhone and Apple Watch)
 

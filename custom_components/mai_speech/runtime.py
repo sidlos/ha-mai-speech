@@ -142,6 +142,13 @@ class MaiSpeechRuntime:
         )
         self.mark_ok()
 
+    def tts_models_for(self, language: str) -> list[str]:
+        """MAI-Voice models for a language: known ones first, then any newer
+        model that Azure lists (for example a future MAI-Voice-3)."""
+        found = {v.model for v in self.voices if v.model and v.locale.lower() == language.lower()}
+        known = [m for m in TTS_MODELS if m in found or not found]
+        return [*known, *sorted(found - set(TTS_MODELS), reverse=True)]
+
     @property
     def tts_languages(self) -> list[str]:
         return sorted({v.locale for v in self.voices})

@@ -79,4 +79,4 @@ STATUSES: Final = [
     STATUS_ERROR,
 ]
 
-USER_AGENT: Final = "HomeAssistant-mai_speech/0.1.1"
+USER_AGENT: Final = "HomeAssistant-mai_speech/0.1.2"
