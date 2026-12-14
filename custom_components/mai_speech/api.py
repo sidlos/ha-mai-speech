@@ -47,6 +47,8 @@ class MaiSpeechError(Exception):
         self.message = message
         self.status = status
         self.stage: str | None = None
+        # Azure's own message without our prefix; empty when the body had none.
+        self.detail: str = ""
 
 
 class MaiSpeechAuthError(MaiSpeechError):
@@ -297,31 +299,24 @@ class MaiSpeechClient:
     @staticmethod
     def _raise_for_status(status: int, text: str, retry_after: str | None) -> NoReturn:
         detail = parse_error_message(text)
+        suffix = f": {detail}" if detail else ""
+        exc: MaiSpeechError
         if status in (403, 429) and "quota" in f"{detail} {text}".lower():
-            raise MaiSpeechQuotaError(
-                f"Azure Speech quota exceeded ({status})" + (f": {detail}" if detail else ""),
-                status,
-            )
-        if status in (401, 403):
-            raise MaiSpeechAuthError(
-                f"Azure rejected the API key ({status})" + (f": {detail}" if detail else ""),
-                status,
-            )
-        if status == 429:
-            raise MaiSpeechRateLimitError(
+            exc = MaiSpeechQuotaError(f"Azure Speech quota exceeded ({status}){suffix}", status)
+        elif status in (401, 403):
+            exc = MaiSpeechAuthError(f"Azure rejected the API key ({status}){suffix}", status)
+        elif status == 429:
+            exc = MaiSpeechRateLimitError(
                 "Azure Speech rate limit reached (429)", retry_after=retry_after
             )
-        if status == 404:
-            raise MaiSpeechNotFoundError("Azure Speech returned 404 (check the endpoint)", status)
-        if status >= 500:
-            raise MaiSpeechConnectionError(
-                f"Azure Speech server error ({status})" + (f": {detail}" if detail else ""),
-                status,
-            )
-        raise MaiSpeechError(
-            f"Azure Speech rejected the request ({status})" + (f": {detail}" if detail else ""),
-            status,
-        )
+        elif status == 404:
+            exc = MaiSpeechNotFoundError("Azure Speech returned 404 (check the endpoint)", status)
+        elif status >= 500:
+            exc = MaiSpeechConnectionError(f"Azure Speech server error ({status}){suffix}", status)
+        else:
+            exc = MaiSpeechError(f"Azure Speech rejected the request ({status}){suffix}", status)
+        exc.detail = detail
+        raise exc
 
     async def list_voices(self, *, via_endpoint: bool = False) -> list[MaiVoice]:
         """Return the MAI voices from voices/list."""

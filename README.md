@@ -72,6 +72,12 @@ the next successful request. A rejected key opens a reauthentication prompt inst
 | Speaking style | `neutral` | `agent`, `audiobook`, `customer_call_center`, `educational`, `narrator` |
 | Speaking rate | `0 %` | −50 % to +100 % |
 
+**Speed:** Harper reads at about 130 words per minute. For brisk Assist replies, set the
+speaking rate to **+30 % to +50 %** (about 160–185 words per minute). `+100 %` is about
+1.7 times as fast and hard to follow. `cs-CZ-Grant` is naturally about 10 % faster, and
+the `agent` and `narrator` styles are slower. Measurements are in
+[VERIFIED_API.md](VERIFIED_API.md#speaking-speed-measured-2026-12-14).
+
 When you change a model or the voice, the options form runs the same short TTS → STT test
 before saving. A model Azure doesn't know is refused with Azure's message; if Azure is
 unreachable at that moment, the options are saved anyway.

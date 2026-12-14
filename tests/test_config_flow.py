@@ -126,7 +126,7 @@ async def test_user_flow_errors(
 @pytest.mark.parametrize(
     ("tts", "stt", "error", "message"),
     [
-        ({"status": 400}, None, "tts_test_failed", "Azure Speech rejected the request (400)"),
+        ({"status": 400}, None, "tts_test_failed", "HTTP 400"),
         (
             {"content": make_wav()},
             {
@@ -359,7 +359,12 @@ async def test_options_rejected_model(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "stt_test_failed"}
-    assert "MAI-Transcribe-3x" in result["description_placeholders"]["error"]
+    placeholders = result["description_placeholders"]
+    assert placeholders["model"] == "MAI-Transcribe-3x"
+    # Azure's own words, without our "rejected the request (400)" prefix.
+    assert placeholders["error"] == (
+        "Requested MAI transcription model 'MAI-Transcribe-3x' is not supported."
+    )
     assert CONF_STT_MODEL not in config_entry.options
 
 
@@ -373,6 +378,8 @@ async def test_options_rejected_tts_model(
         result["flow_id"], {**OPTIONS_INPUT, CONF_TTS_MODEL: "MAI-Voice-7"}
     )
     assert result["errors"] == {"base": "tts_test_failed"}
+    assert result["description_placeholders"]["voice"] == "cs-CZ-Harper:MAI-Voice-7"
+    assert result["description_placeholders"]["error"] == "HTTP 400"
     tts_call = next(c for c in mock_voices.mock_calls if str(c[1]) == TTS_URL)
     assert b"cs-CZ-Harper:MAI-Voice-7" in tts_call[2]
 

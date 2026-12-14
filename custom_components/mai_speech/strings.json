@@ -30,8 +30,8 @@
       "unknown": "Unexpected error. See the log for details.",
       "quota_exceeded": "Azure Speech quota is used up: {error}",
       "rate_limited": "Azure Speech rate limit reached (429). Try again in a moment.",
-      "tts_test_failed": "The key works, but text to speech (MAI-Voice) failed: {error}",
-      "stt_test_failed": "The key works, but speech to text (MAI-Transcribe) failed: {error}. Check that the endpoint's region offers MAI-Transcribe."
+      "tts_test_failed": "The key works, but text to speech with MAI-Voice failed. Check that your region offers MAI-Voice. (Azure: {error})",
+      "stt_test_failed": "The key works, but speech to text with MAI-Transcribe failed. Check that your endpoint's region offers MAI-Transcribe. (Azure: {error})"
     },
     "abort": {
       "already_configured": "This Azure resource is already configured.",
@@ -60,8 +60,8 @@
     },
     "error": {
       "required": "Enter a value.",
-      "tts_test_failed": "Text to speech failed with this voice and model: {error}",
-      "stt_test_failed": "Speech to text failed with this model: {error}"
+      "tts_test_failed": "Azure doesn't offer the voice “{voice}” on your resource. Pick a text-to-speech model from the list, or check the voice name. (Azure: {error})",
+      "stt_test_failed": "Azure doesn't offer the speech-to-text model “{model}” on your resource. Pick one from the list, or check the name. (Azure: {error})"
     }
   },
   "entity": {

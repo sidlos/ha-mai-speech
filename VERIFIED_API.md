@@ -248,3 +248,33 @@ message; an unknown voice fails at the TTS stage with an empty 400.
    `invalid_auth`, network error or 5xx → `cannot_connect`.
 4. Map 401/403 → auth error (log once, start reauth), 429 → rate limited,
    other 4xx/5xx → generic error with the parsed message.
+
+## Speaking speed (measured 2026-12-14)
+
+A 53-word Czech reply (331 characters), `riff-16khz-16bit-mono-pcm`, words per
+minute over the spoken part (leading and trailing silence excluded):
+
+| Voice / setting | Duration | WPM |
+|---|---|---|
+| cs-CZ-Harper:MAI-Voice-2.1-Flash | 24.8 s | 130 |
+| cs-CZ-Harper:MAI-Voice-2.1 | 27.3 s | 118 |
+| cs-CZ-Grant:MAI-Voice-2.1-Flash | 21.9 s | 145 |
+| cs-CZ-VlastaNeural (classic, for comparison) | 24.6 s | 135 |
+| cs-CZ-AntoninNeural (classic, for comparison) | 21.3 s | 158 |
+| Harper Flash, `prosody rate="+20%"` | 23.0 s | 140 |
+| Harper Flash, `+30%` / `+40%` | 20.1 s | 160 |
+| Harper Flash, `+50%` | 17.3 s | 186 |
+| Harper Flash, `+70%` | 16.7 s | 193 |
+| Harper Flash, `+100%` | 14.6 s | 220 |
+| Harper Flash, style `customer_call_center` | 24.2 s | 134 |
+| Harper Flash, style `agent` / `narrator` | 27.0 s | 119–120 |
+
+- `<prosody rate>` is the only speed control. MAI has no separate speed
+  parameter, and `voices/list` has no `WordsPerMinute` for MAI voices.
+- The rate is not linear: `+100%` makes the reply 1.7 times faster, not 2
+  times. `+30%` and `+40%` came out the same length, so the rate seems to be
+  applied in steps.
+- `<mstts:silence>` (Sentenceboundary, Comma, Leading, Tailing) had no
+  measurable effect on MAI voices. Pauses stayed at about 3 s in total.
+- Harper reads slower than Grant and has longer pauses. The `agent` and
+  `narrator` styles slow her down further.

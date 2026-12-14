@@ -79,6 +79,11 @@ USER_SCHEMA = vol.Schema(
 REAUTH_SCHEMA = vol.Schema({vol.Required(CONF_API_KEY): PASSWORD})
 
 
+def _azure_text(err: MaiSpeechError) -> str:
+    """Azure's own message for the form, or the HTTP status when it sent none."""
+    return err.detail or (f"HTTP {err.status}" if err.status else err.message)
+
+
 async def validate_input(
     hass: HomeAssistant, data: Mapping[str, Any]
 ) -> tuple[str | None, dict[str, str]]:
@@ -111,7 +116,7 @@ async def validate_input(
     except MaiSpeechAuthError:
         return "invalid_auth", {}
     except MaiSpeechQuotaError as err:
-        return "quota_exceeded", {"error": err.message}
+        return "quota_exceeded", {"error": _azure_text(err)}
     except MaiSpeechRateLimitError:
         return "rate_limited", {}
     except MaiSpeechNotFoundError:
@@ -121,7 +126,7 @@ async def validate_input(
     except MaiSpeechError as err:
         _LOGGER.error("Azure Speech test failed (%s): %s", err.stage or "setup", err.message)
         if err.stage in ("tts", "stt"):
-            return f"{err.stage}_test_failed", {"error": err.message}
+            return f"{err.stage}_test_failed", {"error": _azure_text(err)}
         return "unknown", {}
     except Exception:
         _LOGGER.exception("Unexpected error while validating Azure Speech")
@@ -225,7 +230,7 @@ class MaiSpeechOptionsFlow(OptionsFlowWithReload):
         options = self.config_entry.options
         runtime = getattr(self.config_entry, "runtime_data", None)
         errors: dict[str, str] = {}
-        placeholders = {"error": ""}
+        placeholders = {"error": "", "model": "", "voice": ""}
 
         if user_input is not None:
             data = dict(user_input)
@@ -333,7 +338,12 @@ class MaiSpeechOptionsFlow(OptionsFlowWithReload):
             _LOGGER.warning("Could not test the new options, saving them anyway: %s", err.message)
             return None, {}
         except MaiSpeechError as err:
-            return f"{err.stage or 'tts'}_test_failed", {"error": err.message}
+            _LOGGER.info("Azure rejected the new options (%s): %s", err.stage, err.message)
+            return f"{err.stage or 'tts'}_test_failed", {
+                "error": _azure_text(err),
+                "model": data[CONF_STT_MODEL],
+                "voice": full,
+            }
         _LOGGER.info(
             "New options work: %s and %s (TTS %s ms, STT %s ms, heard %r)",
             full,

@@ -30,8 +30,8 @@
       "unknown": "Neočekávaná chyba. Podrobnosti jsou v logu.",
       "quota_exceeded": "Kvóta Azure Speech je vyčerpaná: {error}",
       "rate_limited": "Byl dosažen limit požadavků Azure Speech (429). Zkuste to za chvíli.",
-      "tts_test_failed": "Klíč funguje, ale převod textu na řeč (MAI-Voice) selhal: {error}",
-      "stt_test_failed": "Klíč funguje, ale převod řeči na text (MAI-Transcribe) selhal: {error}. Zkontrolujte, že region endpointu nabízí MAI-Transcribe."
+      "tts_test_failed": "Klíč funguje, ale převod textu na řeč s MAI-Voice selhal. Zkontrolujte, že váš region nabízí MAI-Voice. (Azure: {error})",
+      "stt_test_failed": "Klíč funguje, ale převod řeči na text s MAI-Transcribe selhal. Zkontrolujte, že region vašeho endpointu nabízí MAI-Transcribe. (Azure: {error})"
     },
     "abort": {
       "already_configured": "Tento prostředek Azure je už nastavený.",
@@ -60,8 +60,8 @@
     },
     "error": {
       "required": "Zadejte hodnotu.",
-      "tts_test_failed": "Převod textu na řeč s tímto hlasem a modelem selhal: {error}",
-      "stt_test_failed": "Převod řeči na text s tímto modelem selhal: {error}"
+      "tts_test_failed": "Azure na vašem prostředku nenabízí hlas „{voice}“. Vyberte model pro převod textu na řeč ze seznamu, nebo zkontrolujte název hlasu. (Azure: {error})",
+      "stt_test_failed": "Azure na vašem prostředku nenabízí model pro převod řeči na text „{model}“. Vyberte model ze seznamu, nebo zkontrolujte název. (Azure: {error})"
     }
   },
   "entity": {
