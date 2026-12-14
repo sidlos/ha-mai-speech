@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+import io
 import json
 from pathlib import Path
 from typing import Any
+import wave
 
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
@@ -73,6 +75,35 @@ def mock_voices(aioclient_mock: AiohttpClientMocker, voices_payload: list) -> Ai
     """voices/list answers 200 on both hosts."""
     aioclient_mock.get(VOICES_URL, json=voices_payload)
     aioclient_mock.get(ENDPOINT_VOICES_URL, json=voices_payload)
+    return aioclient_mock
+
+
+def make_wav(seconds: float = 0.5) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(16000)
+        wav.writeframes(b"\x00\x00" * int(16000 * seconds))
+    return buf.getvalue()
+
+
+def add_self_test_mocks(aioclient_mock: AiohttpClientMocker) -> None:
+    """TTS returns a WAV and STT hears the test phrase."""
+    aioclient_mock.post(TTS_URL, content=make_wav())
+    aioclient_mock.post(
+        STT_URL,
+        json={
+            "durationMilliseconds": 900,
+            "combinedPhrases": [{"text": "Test spojení."}],
+            "phrases": [],
+        },
+    )
+
+
+@pytest.fixture
+def mock_self_test(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
+    add_self_test_mocks(aioclient_mock)
     return aioclient_mock
 
 

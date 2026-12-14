@@ -36,5 +36,21 @@ async def async_get_config_entry_diagnostics(
             "voice_count": len(runtime.voices),
             "tts_languages": runtime.tts_languages,
             "czech_voices": [v.name for v in runtime.voices_for("cs-CZ")],
+            "status": runtime.status,
+            "quota_failed": runtime.quota_failed,
+            "last_error": runtime.last_error,
+            "last_error_at": runtime.last_error_at.isoformat() if runtime.last_error_at else None,
+            "last_success_at": (
+                runtime.last_success_at.isoformat() if runtime.last_success_at else None
+            ),
+            "last_test": (
+                {
+                    "tts_ms": runtime.last_test.tts_ms,
+                    "stt_ms": runtime.last_test.stt_ms,
+                    "heard": runtime.last_test.heard,
+                }
+                if runtime.last_test
+                else None
+            ),
         },
     }

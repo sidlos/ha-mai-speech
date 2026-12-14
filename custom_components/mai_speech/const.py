@@ -63,4 +63,20 @@ FALLBACK_VOICES: Final = [
     ("cs-CZ", "Grant", "Male"),
 ]
 
+# Connection status shown by the status sensor.
+STATUS_OK: Final = "ok"
+STATUS_AUTH_FAILED: Final = "auth_failed"
+STATUS_QUOTA_EXCEEDED: Final = "quota_exceeded"
+STATUS_RATE_LIMITED: Final = "rate_limited"
+STATUS_UNREACHABLE: Final = "unreachable"
+STATUS_ERROR: Final = "error"
+STATUSES: Final = [
+    STATUS_OK,
+    STATUS_AUTH_FAILED,
+    STATUS_QUOTA_EXCEEDED,
+    STATUS_RATE_LIMITED,
+    STATUS_UNREACHABLE,
+    STATUS_ERROR,
+]
+
 USER_AGENT: Final = "HomeAssistant-mai_speech/0.1.1"

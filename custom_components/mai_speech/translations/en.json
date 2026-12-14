@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to Azure Speech",
-        "description": "Use the key and endpoint of your Microsoft Foundry (Azure AI Services) resource, from Keys and Endpoint in the Azure portal. The endpoint looks like {endpoint_example}.",
+        "description": "Use the key and endpoint of your Microsoft Foundry (Azure AI Services) resource, from Keys and Endpoint in the Azure portal. The endpoint looks like {endpoint_example}.\n\nOn submit, the integration checks the key on both hosts, then synthesizes a short Czech phrase with MAI-Voice and transcribes it back with MAI-Transcribe. This costs a few characters and about a second of audio.",
         "data": {
           "api_key": "API key",
           "region": "Region",
@@ -27,7 +27,11 @@
       "cannot_connect": "Cannot connect to Azure Speech. Check the region and your network.",
       "invalid_auth": "Azure rejected the API key (401). Check the key, or whether key auth is disabled on the resource.",
       "invalid_endpoint": "The endpoint is not a valid Azure Speech resource URL.",
-      "unknown": "Unexpected error. See the log for details."
+      "unknown": "Unexpected error. See the log for details.",
+      "quota_exceeded": "Azure Speech quota is used up: {error}",
+      "rate_limited": "Azure Speech rate limit reached (429). Try again in a moment.",
+      "tts_test_failed": "The key works, but text to speech (MAI-Voice) failed: {error}",
+      "stt_test_failed": "The key works, but speech to text (MAI-Transcribe) failed: {error}. Check that the endpoint's region offers MAI-Transcribe."
     },
     "abort": {
       "already_configured": "This Azure resource is already configured.",
@@ -53,6 +57,32 @@
       }
     }
   },
+  "entity": {
+    "button": {
+      "test_connection": {
+        "name": "Test connection"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "auth_failed": "Key rejected",
+          "quota_exceeded": "Quota exceeded",
+          "rate_limited": "Rate limited",
+          "unreachable": "Unreachable",
+          "error": "Error"
+        }
+      },
+      "last_error": {
+        "name": "Last error"
+      },
+      "last_success": {
+        "name": "Last success"
+      }
+    }
+  },
   "selector": {
     "style": {
       "options": {
@@ -74,6 +104,18 @@
     },
     "tts_failed": {
       "message": "Azure Speech could not synthesize speech with voice {voice}: {error}"
+    },
+    "quota_exceeded": {
+      "message": "Azure Speech quota is used up: {error}"
+    },
+    "test_failed": {
+      "message": "Connection test failed ({stage}): {error}"
+    }
+  },
+  "issues": {
+    "quota_exceeded": {
+      "title": "Azure Speech quota exceeded",
+      "description": "Azure rejected requests from {title} because a quota is used up: {error}\n\nSpeech to text and text to speech fail until the quota resets or is raised in the Azure portal. This message disappears after the next successful request; you can check with the Test connection button on the device."
     }
   }
 }

@@ -37,7 +37,30 @@ Settings → Devices & services → **Add integration** → **MAI Speech (Azure)
 | Region | `northeurope` | text to speech (`https://<region>.tts.speech.microsoft.com`) |
 | Endpoint | `https://<resource>.cognitiveservices.azure.com` or `https://<resource>.services.ai.azure.com` | speech to text |
 
-The flow checks the key against both hosts (`voices/list`) before it saves anything.
+Before it saves anything, the flow:
+
+1. checks the key on both hosts (`voices/list`), which proves the key, region and endpoint;
+2. synthesizes "Test spojení." with MAI-Voice and transcribes it back with MAI-Transcribe,
+   which proves both models work on your resource (a dozen characters and about a second
+   of audio).
+
+A failure says which part failed and why: rejected key, unreachable host, used-up quota,
+rate limit, or the exact Azure error from text to speech or speech to text.
+
+### Status on the device page
+
+The **MAI Speech** device (Settings → Devices & services → MAI Speech) shows:
+
+| Entity | What it shows |
+|---|---|
+| **Status** | `OK`, `Key rejected`, `Quota exceeded`, `Rate limited`, `Unreachable` or `Error`, from the last request. Attributes show the region, endpoint and the last test's timings and transcript. |
+| **Last error** | The last error message (for example `synthesizing speech: Azure rejected the API key (401)`) with its time in an attribute. It stays visible after recovery. |
+| **Last success** | When Azure last answered a request. |
+| **Test connection** | A button that runs the TTS → STT round trip with your configured voice and model. Success shows a notification with timings and what was heard; failure shows the error. |
+
+You can automate on them, for example notify your phone when **Status** stops being `OK`.
+A used-up quota also creates an entry in Settings → **Repairs**, which disappears after
+the next successful request. A rejected key opens a reauthentication prompt instead.
 
 ### Options
 
@@ -100,9 +123,8 @@ The API key is never logged, and diagnostics redact it.
 
 ## Troubleshooting and logs
 
-- **What setup checks:** adding the integration (and reauth) calls `voices/list` on the
-  regional TTS host and on your endpoint at the same time. That proves the key, region and
-  endpoint work, but it does not synthesize or transcribe anything.
+- **Start with the device page:** the Status and Last error sensors and the Test connection
+  button (see above) usually tell you what is wrong without reading logs.
 - **Errors and warnings** show up in Settings → System → **Logs**, from the logger
   `custom_components.mai_speech`. Errors raised inside Home Assistant's own speech
   components appear under `homeassistant.components.tts` or `.stt`.

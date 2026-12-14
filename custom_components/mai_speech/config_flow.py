@@ -34,6 +34,8 @@ from .api import (
     MaiSpeechConnectionError,
     MaiSpeechError,
     MaiSpeechNotFoundError,
+    MaiSpeechQuotaError,
+    MaiSpeechRateLimitError,
     normalize_endpoint,
 )
 from .const import (
@@ -76,10 +78,17 @@ USER_SCHEMA = vol.Schema(
 REAUTH_SCHEMA = vol.Schema({vol.Required(CONF_API_KEY): PASSWORD})
 
 
-async def validate_input(hass: HomeAssistant, data: Mapping[str, Any]) -> str | None:
-    """Check the key against the TTS host and the endpoint.
+async def validate_input(
+    hass: HomeAssistant, data: Mapping[str, Any]
+) -> tuple[str | None, dict[str, str]]:
+    """Check that the key, both hosts and both MAI models really work.
 
-    Returns an error key for the form, or None when the input works.
+    1. voices/list on the regional TTS host and on the endpoint (key, region,
+       endpoint).
+    2. A round trip: synthesize "Test spojení." with MAI-Voice and transcribe
+       it with MAI-Transcribe (models available on this resource).
+
+    Returns (error key, placeholders); the key is None when everything works.
     """
     try:
         client = MaiSpeechClient(
@@ -89,22 +98,40 @@ async def validate_input(hass: HomeAssistant, data: Mapping[str, Any]) -> str | 
             data[CONF_ENDPOINT],
         )
     except ValueError:
-        return "invalid_endpoint"
+        return "invalid_endpoint", {}
     try:
         await client.validate()
+        result = await client.self_test(
+            f"{DEFAULT_VOICE}:{DEFAULT_TTS_MODEL}",
+            language=DEFAULT_TTS_LANGUAGE,
+            locale="cs",
+            stt_model=DEFAULT_STT_MODEL,
+        )
     except MaiSpeechAuthError:
-        return "invalid_auth"
+        return "invalid_auth", {}
+    except MaiSpeechQuotaError as err:
+        return "quota_exceeded", {"error": err.message}
+    except MaiSpeechRateLimitError:
+        return "rate_limited", {}
     except MaiSpeechNotFoundError:
-        return "invalid_endpoint"
+        return "invalid_endpoint", {}
     except MaiSpeechConnectionError:
-        return "cannot_connect"
+        return "cannot_connect", {}
     except MaiSpeechError as err:
-        _LOGGER.error("Unexpected response from Azure Speech: %s", err.message)
-        return "unknown"
+        _LOGGER.error("Azure Speech test failed (%s): %s", err.stage or "setup", err.message)
+        if err.stage in ("tts", "stt"):
+            return f"{err.stage}_test_failed", {"error": err.message}
+        return "unknown", {}
     except Exception:
         _LOGGER.exception("Unexpected error while validating Azure Speech")
-        return "unknown"
-    return None
+        return "unknown", {}
+    _LOGGER.info(
+        "Azure Speech test passed: TTS %s ms, STT %s ms, heard %r",
+        result.tts_ms,
+        result.stt_ms,
+        result.heard,
+    )
+    return None, {}
 
 
 class MaiSpeechConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -115,6 +142,7 @@ class MaiSpeechConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for the key, region and endpoint."""
         errors: dict[str, str] = {}
+        placeholders = {"endpoint_example": ENDPOINT_EXAMPLE, "error": ""}
         if user_input is not None:
             data = {
                 CONF_API_KEY: user_input[CONF_API_KEY].strip(),
@@ -128,8 +156,10 @@ class MaiSpeechConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 await self.async_set_unique_id(data[CONF_ENDPOINT].removeprefix("https://"))
                 self._abort_if_unique_id_configured()
-                if error := await validate_input(self.hass, data):
+                error, extra = await validate_input(self.hass, data)
+                if error:
                     errors["base"] = error
+                    placeholders.update(extra)
                 else:
                     return self.async_create_entry(title=DEFAULT_TITLE, data=data)
 
@@ -140,7 +170,7 @@ class MaiSpeechConfigFlow(ConfigFlow, domain=DOMAIN):
                 {k: v for k, v in (user_input or {}).items() if k != CONF_API_KEY},
             ),
             errors=errors,
-            description_placeholders={"endpoint_example": ENDPOINT_EXAMPLE},
+            description_placeholders=placeholders,
         )
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
@@ -153,17 +183,20 @@ class MaiSpeechConfigFlow(ConfigFlow, domain=DOMAIN):
         """Ask for a new (or re-enabled) key."""
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
+        placeholders = {"endpoint": entry.data[CONF_ENDPOINT], "error": ""}
         if user_input is not None:
             key = user_input[CONF_API_KEY].strip()
-            if error := await validate_input(self.hass, {**entry.data, CONF_API_KEY: key}):
+            error, extra = await validate_input(self.hass, {**entry.data, CONF_API_KEY: key})
+            if error:
                 errors["base"] = error
+                placeholders.update(extra)
             else:
                 return self.async_update_reload_and_abort(entry, data_updates={CONF_API_KEY: key})
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=REAUTH_SCHEMA,
             errors=errors,
-            description_placeholders={"endpoint": entry.data[CONF_ENDPOINT]},
+            description_placeholders=placeholders,
         )
 
     @staticmethod

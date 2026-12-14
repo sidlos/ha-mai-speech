@@ -221,7 +221,21 @@ raw text (truncated) for the log. It never logs headers.
 - **429**: not provoked (it would cost quota). Documented S0 quota for
   MAI-Transcribe is 600 requests per minute. The integration maps 429 to a
   short "rate limited" error and logs `Retry-After` if present.
-- **403**: not observed. Handled like 401.
+- **403**: not observed. Handled like 401, except when the message mentions a
+  quota (see below).
+- **Quota used up**: not reproduced. A 403 or 429 whose message mentions "quota"
+  (Azure's usual wording, for example "Out of call volume quota") is treated as
+  a quota error: no reauth prompt, a repair issue instead, cleared by the next
+  successful request.
+
+## Connection test (added in 0.1.1)
+
+The config flow, reauth and the **Test connection** button synthesize
+"Test spojení." in `riff-16khz-16bit-mono-pcm` and transcribe it back. Live
+result on 2026-12-14: Flash + MAI-Transcribe-2.5 took 591 ms TTS + 336 ms STT;
+MAI-Voice-2.1 + MAI-Transcribe-2 took 1137 + 474 ms; both heard
+"Test spojení.". An unknown STT model fails at the STT stage with the model
+message; an unknown voice fails at the TTS stage with an empty 400.
 
 ## Integration rules derived from this file
 

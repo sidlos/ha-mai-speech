@@ -1,19 +1,31 @@
-"""Runtime data shared by the STT and TTS entities of one config entry."""
+"""Runtime data shared by the entities of one config entry.
+
+Besides the client and voice catalog it tracks the connection status (last
+error, last success), which the diagnostic sensors show and which drives the
+reauth prompt and the "quota exceeded" repair issue.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 import logging
 from typing import TYPE_CHECKING
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 
 from .api import (
     MaiSpeechAuthError,
     MaiSpeechClient,
+    MaiSpeechConnectionError,
     MaiSpeechError,
+    MaiSpeechQuotaError,
     MaiSpeechRateLimitError,
     MaiVoice,
+    SelfTestResult,
     split_voice_name,
 )
 from .const import (
@@ -25,9 +37,17 @@ from .const import (
     DEFAULT_RATE,
     DEFAULT_STT_MODEL,
     DEFAULT_STYLE,
+    DEFAULT_TTS_LANGUAGE,
     DEFAULT_TTS_MODEL,
     DEFAULT_VOICE,
+    DOMAIN,
     FALLBACK_VOICES,
+    STATUS_AUTH_FAILED,
+    STATUS_ERROR,
+    STATUS_OK,
+    STATUS_QUOTA_EXCEEDED,
+    STATUS_RATE_LIMITED,
+    STATUS_UNREACHABLE,
     TTS_MODELS,
 )
 
@@ -40,6 +60,12 @@ AUTH_ERROR_LOG = (
     "Azure rejected the API key (%s). Key auth may have been disabled by the "
     "budget kill switch, or the key was rotated."
 )
+QUOTA_ERROR_LOG = "Azure Speech quota is used up (%s): %s"
+MAX_STATE_LENGTH = 255
+
+
+def quota_issue_id(entry_id: str) -> str:
+    return f"quota_exceeded_{entry_id}"
 
 
 def fallback_voices() -> list[MaiVoice]:
@@ -67,6 +93,14 @@ class MaiSpeechRuntime:
     voices: list[MaiVoice] = field(default_factory=fallback_voices)
     voices_source: str = "fallback"
     auth_failed: bool = False
+    quota_failed: bool = False
+    status: str | None = None
+    last_error: str | None = None
+    last_error_action: str | None = None
+    last_error_at: datetime | None = None
+    last_success_at: datetime | None = None
+    last_test: SelfTestResult | None = None
+    _listeners: list[Callable[[], None]] = field(default_factory=list, repr=False)
 
     # Options --------------------------------------------------------------
 
@@ -150,31 +184,104 @@ class MaiSpeechRuntime:
             return candidates[0].name
         return f"{configured}:{model}"
 
+    # Status -----------------------------------------------------------------
+
+    @callback
+    def async_add_listener(self, update: Callable[[], None]) -> CALLBACK_TYPE:
+        """Call `update` whenever the status changes. Returns a remover."""
+        self._listeners.append(update)
+        return lambda: self._listeners.remove(update)
+
+    @callback
+    def _notify(self) -> None:
+        for update in list(self._listeners):
+            update()
+
+    async def async_self_test(self) -> SelfTestResult:
+        """Run a TTS -> STT round trip with the configured voice and model."""
+        voice = self.resolve_voice(DEFAULT_TTS_LANGUAGE, None)
+        try:
+            result = await self.client.self_test(
+                voice, language=DEFAULT_TTS_LANGUAGE, locale="cs", stt_model=self.stt_model
+            )
+        except MaiSpeechError as err:
+            stage = {"tts": "text to speech", "stt": "speech to text"}.get(err.stage or "", "")
+            self.handle_error(err, f"testing the connection ({stage or 'setup'})")
+            raise
+        self.last_test = result
+        self.mark_ok()
+        _LOGGER.info(
+            "Connection test passed with %s and %s: TTS %s ms, STT %s ms, heard %r",
+            voice,
+            self.stt_model,
+            result.tts_ms,
+            result.stt_ms,
+            result.heard,
+        )
+        return result
+
     # Errors ---------------------------------------------------------------
 
     @callback
     def handle_error(self, err: MaiSpeechError, action: str) -> None:
-        """Log an API error. An auth error is logged once per outage."""
+        """Record and log an API error.
+
+        Auth and quota errors are logged once per outage; auth starts reauth,
+        quota raises a repair issue. Every error updates the status sensors.
+        """
+        self.last_error = f"{action}: {err.message}"[:MAX_STATE_LENGTH]
+        self.last_error_action = action
+        self.last_error_at = dt_util.utcnow()
+
         if isinstance(err, MaiSpeechAuthError):
+            self.status = STATUS_AUTH_FAILED
             if not self.auth_failed:
                 self.auth_failed = True
                 _LOGGER.error(AUTH_ERROR_LOG, err.status)
                 self.entry.async_start_reauth(self.hass)
             else:
                 _LOGGER.debug("Azure still rejects the API key (%s)", err.status)
-            return
-        if isinstance(err, MaiSpeechRateLimitError):
+        elif isinstance(err, MaiSpeechQuotaError):
+            self.status = STATUS_QUOTA_EXCEEDED
+            if not self.quota_failed:
+                self.quota_failed = True
+                _LOGGER.error(QUOTA_ERROR_LOG, err.status, err.message)
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    quota_issue_id(self.entry.entry_id),
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.ERROR,
+                    translation_key="quota_exceeded",
+                    translation_placeholders={"title": self.entry.title, "error": err.message},
+                )
+            else:
+                _LOGGER.debug("Azure Speech quota still used up")
+        elif isinstance(err, MaiSpeechRateLimitError):
+            self.status = STATUS_RATE_LIMITED
             _LOGGER.warning(
                 "Azure Speech rate limit reached (429) while %s%s",
                 action,
                 f"; retry after {err.retry_after} s" if err.retry_after else "",
             )
-            return
-        _LOGGER.error("Error while %s: %s", action, err.message)
+        elif isinstance(err, MaiSpeechConnectionError):
+            self.status = STATUS_UNREACHABLE
+            _LOGGER.error("Error while %s: %s", action, err.message)
+        else:
+            self.status = STATUS_ERROR
+            _LOGGER.error("Error while %s: %s", action, err.message)
+        self._notify()
 
     @callback
     def mark_ok(self) -> None:
-        """Record a successful call; logs recovery after an auth outage."""
+        """Record a successful call; logs recovery after an outage."""
+        self.status = STATUS_OK
+        self.last_success_at = dt_util.utcnow()
         if self.auth_failed:
             self.auth_failed = False
             _LOGGER.info("Azure accepted the API key again; MAI Speech has recovered")
+        if self.quota_failed:
+            self.quota_failed = False
+            ir.async_delete_issue(self.hass, DOMAIN, quota_issue_id(self.entry.entry_id))
+            _LOGGER.info("Azure Speech quota is available again; MAI Speech has recovered")
+        self._notify()

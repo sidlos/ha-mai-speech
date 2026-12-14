@@ -11,6 +11,7 @@ import asyncio
 from dataclasses import dataclass, field
 import json
 import logging
+import time
 from typing import Any, NoReturn
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape as xml_escape
@@ -26,22 +27,37 @@ from .const import (
     VOICES_TIMEOUT,
 )
 
+SELF_TEST_TEXT = "Test spojení."
+SELF_TEST_FORMAT = "riff-16khz-16bit-mono-pcm"
+
 _LOGGER = logging.getLogger(__name__)
 
 _MAX_ERROR_TEXT = 300
 
 
 class MaiSpeechError(Exception):
-    """Base error. `status` is the HTTP status, or None for network errors."""
+    """Base error.
+
+    `status` is the HTTP status, or None for network errors. `stage` is set by
+    `self_test` to "tts" or "stt" so callers can say which half failed.
+    """
 
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
         self.message = message
         self.status = status
+        self.stage: str | None = None
 
 
 class MaiSpeechAuthError(MaiSpeechError):
     """Azure rejected the key (401/403): bad key, rotated key or key auth disabled."""
+
+
+class MaiSpeechQuotaError(MaiSpeechError):
+    """Azure says a quota is used up (403 or 429 whose message mentions quota).
+
+    Not reproduced live (VERIFIED_API.md): detected from the message text.
+    """
 
 
 class MaiSpeechRateLimitError(MaiSpeechError):
@@ -74,6 +90,16 @@ class MaiVoice:
     @property
     def display_name(self) -> str:
         return f"{self.persona} ({self.model})"
+
+
+@dataclass(frozen=True, slots=True)
+class SelfTestResult:
+    """Outcome of a TTS -> STT round trip."""
+
+    tts_ms: int
+    stt_ms: int
+    audio_bytes: int
+    heard: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -271,6 +297,11 @@ class MaiSpeechClient:
     @staticmethod
     def _raise_for_status(status: int, text: str, retry_after: str | None) -> NoReturn:
         detail = parse_error_message(text)
+        if status in (403, 429) and "quota" in f"{detail} {text}".lower():
+            raise MaiSpeechQuotaError(
+                f"Azure Speech quota exceeded ({status})" + (f": {detail}" if detail else ""),
+                status,
+            )
         if status in (401, 403):
             raise MaiSpeechAuthError(
                 f"Azure rejected the API key ({status})" + (f": {detail}" if detail else ""),
@@ -368,4 +399,38 @@ class MaiSpeechClient:
         return Transcription(
             text=text.strip(),
             duration_ms=duration if isinstance(duration, int) else None,
+        )
+
+    async def self_test(
+        self,
+        voice: str,
+        *,
+        language: str,
+        locale: str | None,
+        stt_model: str,
+    ) -> SelfTestResult:
+        """Synthesize a short phrase and transcribe it back.
+
+        Proves the key, both hosts and both models work. Costs about a dozen
+        characters of TTS and one second of STT. Errors carry `stage`.
+        """
+        started = time.monotonic()
+        try:
+            wav = await self.tts(
+                SELF_TEST_TEXT, voice, language=language, output_format=SELF_TEST_FORMAT
+            )
+        except MaiSpeechError as err:
+            err.stage = "tts"
+            raise
+        tts_done = time.monotonic()
+        try:
+            result = await self.transcribe(wav, locale=locale, model=stt_model)
+        except MaiSpeechError as err:
+            err.stage = "stt"
+            raise
+        return SelfTestResult(
+            tts_ms=round((tts_done - started) * 1000),
+            stt_ms=round((time.monotonic() - tts_done) * 1000),
+            audio_bytes=len(wav),
+            heard=result.text,
         )

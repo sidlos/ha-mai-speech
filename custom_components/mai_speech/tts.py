@@ -18,7 +18,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MaiSpeechConfigEntry
-from .api import MaiSpeechAuthError, MaiSpeechError, MaiSpeechRateLimitError
+from .api import (
+    MaiSpeechAuthError,
+    MaiSpeechError,
+    MaiSpeechQuotaError,
+    MaiSpeechRateLimitError,
+)
 from .const import CONF_RATE, CONF_STYLE, DEFAULT_TTS_LANGUAGE, DOMAIN
 from .entity import MaiSpeechEntity
 from .runtime import MaiSpeechRuntime
@@ -120,6 +125,8 @@ class MaiSpeechTTSEntity(MaiSpeechEntity, TextToSpeechEntity):
             runtime.handle_error(err, "synthesizing speech")
             if isinstance(err, MaiSpeechAuthError):
                 key = "auth_failed"
+            elif isinstance(err, MaiSpeechQuotaError):
+                key = "quota_exceeded"
             elif isinstance(err, MaiSpeechRateLimitError):
                 key = "rate_limited"
             else:

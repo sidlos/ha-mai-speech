@@ -30,7 +30,11 @@ from .conftest import (
     ENDPOINT_VOICES_URL,
     ERROR_401,
     REGION,
+    STT_URL,
+    TTS_URL,
     VOICES_URL,
+    add_self_test_mocks,
+    make_wav,
     setup_entry,
 )
 
@@ -50,7 +54,10 @@ def mock_setup_entry():
 
 
 async def test_user_flow_success(
-    hass: HomeAssistant, mock_voices: AiohttpClientMocker, mock_setup_entry: AsyncMock
+    hass: HomeAssistant,
+    mock_voices: AiohttpClientMocker,
+    mock_self_test: AiohttpClientMocker,
+    mock_setup_entry: AsyncMock,
 ) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -67,9 +74,12 @@ async def test_user_flow_success(
         CONF_ENDPOINT: ENDPOINT,
     }
     assert result["result"].unique_id == "test-resource.cognitiveservices.azure.com"
-    # Both hosts were checked.
+    # Both hosts were checked, then a real TTS -> STT round trip.
     urls = {str(call[1]) for call in mock_voices.mock_calls}
-    assert urls == {VOICES_URL, ENDPOINT_VOICES_URL}
+    assert urls == {VOICES_URL, ENDPOINT_VOICES_URL, TTS_URL, STT_URL}
+    tts_call = next(c for c in mock_voices.mock_calls if str(c[1]) == TTS_URL)
+    assert tts_call[3]["X-Microsoft-OutputFormat"] == "riff-16khz-16bit-mono-pcm"
+    assert b"cs-CZ-Harper:MAI-Voice-2.1-Flash" in tts_call[2]
     assert len(mock_setup_entry.mock_calls) == 1
 
 
@@ -96,6 +106,7 @@ async def test_user_flow_errors(
 ) -> None:
     aioclient_mock.get(VOICES_URL, **regional)
     aioclient_mock.get(ENDPOINT_VOICES_URL, **endpoint)
+    add_self_test_mocks(aioclient_mock)
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
@@ -107,8 +118,60 @@ async def test_user_flow_errors(
     aioclient_mock.clear_requests()
     aioclient_mock.get(VOICES_URL, json=voices_payload)
     aioclient_mock.get(ENDPOINT_VOICES_URL, json=voices_payload)
+    add_self_test_mocks(aioclient_mock)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.parametrize(
+    ("tts", "stt", "error", "message"),
+    [
+        ({"status": 400}, None, "tts_test_failed", "Azure Speech rejected the request (400)"),
+        (
+            {"content": make_wav()},
+            {
+                "status": 400,
+                "json": {
+                    "code": "InvalidRequest",
+                    "message": "Requested MAI transcription model 'MAI-Transcribe-2.5' is not supported.",
+                },
+            },
+            "stt_test_failed",
+            "is not supported",
+        ),
+        (
+            {
+                "status": 403,
+                "json": {"error": {"code": "403", "message": "Out of call volume quota."}},
+            },
+            None,
+            "quota_exceeded",
+            "Out of call volume quota.",
+        ),
+        ({"status": 429}, None, "rate_limited", None),
+    ],
+)
+async def test_user_flow_self_test_errors(
+    hass: HomeAssistant,
+    mock_voices: AiohttpClientMocker,
+    mock_setup_entry: AsyncMock,
+    tts: dict,
+    stt: dict | None,
+    error: str,
+    message: str | None,
+) -> None:
+    """The key works, but a model does not: say which half failed and why."""
+    mock_voices.post(TTS_URL, **tts)
+    if stt is not None:
+        mock_voices.post(STT_URL, **stt)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+    if message:
+        assert message in result["description_placeholders"]["error"]
 
 
 async def test_user_flow_invalid_endpoint_format(
@@ -162,6 +225,7 @@ async def test_reauth_flow(
     aioclient_mock.clear_requests()
     aioclient_mock.get(VOICES_URL, json=voices_payload)
     aioclient_mock.get(ENDPOINT_VOICES_URL, json=voices_payload)
+    add_self_test_mocks(aioclient_mock)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_API_KEY: "new-key"}
     )
